@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, BackHandler, FlatList, Image, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useColorScheme, View } from 'react-native';
+import { Alert, AppState, BackHandler, FlatList, Image, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useColorScheme, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -9,7 +9,7 @@ import ICONS from './src/icons.json';
 import { light, dark } from './src/theme';
 import { signInWithGoogle, signOutGoogle } from './src/auth';
 import { stamp } from './src/dates';
-import { syncPlatform } from './src/sync';
+import { isAdapterEnabled, shouldAutoSync, syncPlatform } from './src/sync';
 import { summarize } from './src/stats';
 import { sampleSync } from './src/sample';
 import Profile from './src/Profile';
@@ -25,7 +25,7 @@ const LEVELS = ['Easy', 'Medium', 'Hard'];
 const key = (p) => `${p[0]}:${p[1]}`;
 const ALL = TOPICS.flatMap((t) => t.p.map((p) => ({ p, topic: t.n })));
 const BY_KEY = new Map(ALL.map((x) => [key(x.p), x]));
-const EMPTY = { done: {}, saved: {}, days: {}, handles: {}, rev: {}, sync: {} };
+const EMPTY = { done: {}, saved: {}, days: {}, handles: {}, rev: {}, sync: {}, disabledAdapters: {} };
 const DAY = 864e5;
 const open = (url) => Linking.openURL(url).catch(() => Alert.alert('Could not open the link', url));
 
@@ -152,9 +152,10 @@ function Main() {
 
   const onSync = async (id) => {
     const who = owner.current; const handle = data.handles[id];
+    if (!handle || !isAdapterEnabled(id, data.disabledAdapters)) return;
     setSyncing(id); setErrors((e) => ({ ...e, [id]: '' }));
     try {
-      const result = await syncPlatform(id, handle);
+      const result = await syncPlatform(id, handle, data.disabledAdapters);
       if (owner.current !== who) return;
       setData((d) => {
         if (d.handles[id] !== handle) return d;
@@ -168,6 +169,35 @@ function Main() {
       setErrors((x) => ({ ...x, [id]: e.message === 'Network request failed' ? 'No connection. Try again.' : e.message }));
     } finally { setSyncing(''); }
   };
+
+  const runAutoSync = (d, who) => {
+    if (!who || Platform.OS === 'web') return;
+    for (const id of Object.keys(PLATFORMS)) {
+      const handle = d.handles?.[id];
+      if (!handle || !isAdapterEnabled(id, d.disabledAdapters)) continue;
+      if (!shouldAutoSync(d.sync?.[id])) continue;
+      syncPlatform(id, handle, d.disabledAdapters).then((result) => {
+        if (owner.current !== who) return;
+        setData((cur) => {
+          if (cur.handles[id] !== handle || !isAdapterEnabled(id, cur.disabledAdapters)) return cur;
+          const done = { ...cur.done };
+          for (const x of result.solved) if (BY_KEY.has(x.key) && !done[x.key]) done[x.key] = x.at;
+          const old = cur.sync[id];
+          const solvedDays = { ...(old ? old.solvedDays : {}), ...result.solvedDays };
+          return { ...cur, done, sync: { ...cur.sync, [id]: { ...result, solved: [], solvedDays } } };
+        });
+      }).catch(() => {});
+    }
+  };
+
+  useEffect(() => {
+    if (!user) return undefined;
+    runAutoSync(data, owner.current);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && owner.current) runAutoSync(data, owner.current);
+    });
+    return () => sub.remove();
+  }, [user?.id]);
 
   if (!ready) return <View style={{ flex: 1, backgroundColor: c.head }} />;
   if (!user) return <SafeAreaView style={{ flex: 1, backgroundColor: c.head }}><StatusBar style="light" /><Login onUser={signIn} c={c} s={s} /></SafeAreaView>;

@@ -1,0 +1,25 @@
+{
+  "last_page": false,
+  "models": [
+    {
+      "ch_slug": "0-1-graph",
+      "created_at": "2020-07-31T17:40:22.000+00:00"
+    },
+    {
+      "ch_slug": "the-cup-game",
+      "created_at": "2020-07-31T16:23:29.000+00:00"
+    },
+    {
+      "ch_slug": "constructing-a-tree",
+      "created_at": "2020-07-31T16:16:45.000+00:00"
+    },
+    {
+      "ch_slug": "maximum-sum-10-1",
+      "created_at": "2020-07-31T16:02:52.000+00:00"
+    },
+    {
+      "ch_slug": "rerouting",
+      "created_at": "2020-06-26T16:37:21.000+00:00"
+    }
+  ]
+}

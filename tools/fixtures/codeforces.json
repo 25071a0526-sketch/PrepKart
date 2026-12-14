@@ -1,0 +1,127 @@
+{
+  "status": "OK",
+  "result": [
+    {
+      "creationTimeSeconds": 1796616241,
+      "verdict": "OK",
+      "problem": {
+        "contestId": 2286,
+        "index": "H",
+        "tags": [
+          "*special",
+          "constructive algorithms"
+        ]
+      }
+    },
+    {
+      "creationTimeSeconds": 1796616191,
+      "verdict": "WRONG_ANSWER",
+      "problem": {
+        "contestId": 2286,
+        "index": "H",
+        "tags": [
+          "*special",
+          "constructive algorithms"
+        ]
+      }
+    },
+    {
+      "creationTimeSeconds": 1796615860,
+      "verdict": "WRONG_ANSWER",
+      "problem": {
+        "contestId": 2286,
+        "index": "H",
+        "tags": [
+          "*special",
+          "constructive algorithms"
+        ]
+      }
+    },
+    {
+      "creationTimeSeconds": 1796615166,
+      "verdict": "OK",
+      "problem": {
+        "contestId": 2286,
+        "index": "D",
+        "tags": [
+          "*special",
+          "brute force",
+          "math"
+        ]
+      }
+    },
+    {
+      "creationTimeSeconds": 1796615033,
+      "verdict": "OK",
+      "problem": {
+        "contestId": 2286,
+        "index": "F",
+        "tags": [
+          "*special",
+          "implementation"
+        ]
+      }
+    },
+    {
+      "creationTimeSeconds": 1796614903,
+      "verdict": "OK",
+      "problem": {
+        "contestId": 2286,
+        "index": "G",
+        "tags": [
+          "*special",
+          "graphs",
+          "shortest paths"
+        ]
+      }
+    },
+    {
+      "creationTimeSeconds": 1796614450,
+      "verdict": "OK",
+      "problem": {
+        "contestId": 2286,
+        "index": "E",
+        "tags": [
+          "*special",
+          "greedy"
+        ]
+      }
+    },
+    {
+      "creationTimeSeconds": 1796613647,
+      "verdict": "OK",
+      "problem": {
+        "contestId": 2286,
+        "index": "C",
+        "tags": [
+          "*special",
+          "implementation"
+        ]
+      }
+    },
+    {
+      "creationTimeSeconds": 1796613573,
+      "verdict": "OK",
+      "problem": {
+        "contestId": 2286,
+        "index": "B",
+        "tags": [
+          "*special",
+          "implementation",
+          "strings"
+        ]
+      }
+    },
+    {
+      "creationTimeSeconds": 1796613374,
+      "verdict": "OK",
+      "problem": {
+        "contestId": 2286,
+        "index": "A",
+        "tags": [
+          "*special"
+        ]
+      }
+    }
+  ]
+}

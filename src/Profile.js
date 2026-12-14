@@ -1,7 +1,17 @@
 import React, { useState } from 'react';
-import { Image, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Image, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { lastDays } from './dates';
-import { canSync } from './sync';
+import { ADAPTER_INFO, canSync, isAdapterEnabled } from './sync';
+
+function formatLastSynced(ts) {
+  if (!ts) return '';
+  const mins = Math.floor((Date.now() - ts) / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  return new Date(ts).toLocaleDateString();
+}
 
 export default function Profile({ user, data, setData, stats, topics, platforms, Icon, onSync, syncing, errors, sample, setSample, onSignOut, open, c, s }) {
   const days = lastDays(17 * 7);
@@ -57,19 +67,35 @@ export default function Profile({ user, data, setData, stats, topics, platforms,
         <Text style={s.h2}>Linked platforms</Text>
         {Object.entries(platforms).map(([id, pf]) => {
           const p = stats.per[id]; const info = sample ? undefined : data.sync[id];
+          const enabled = isAdapterEnabled(id, data.disabledAdapters);
+          const metaInfo = ADAPTER_INFO[id];
           const top = Object.entries(p.topics).sort((a, b) => b[1] - a[1]).slice(0, 6);
           return (
             <View key={id} style={s.platform}>
               <View style={s.handle}>
                 <View style={s.logo}><Icon id={id} size={22} color={pf.color} /></View>
-                <View style={{ flex: 1 }}><Text style={s.title}>{pf.name}</Text><Text style={s.meta}>{p.linked ? 'Linked' : canSync(id) ? 'Not linked' : 'Counted from your ticks'}</Text></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.title}>{pf.name}</Text>
+                  <Text style={s.meta}>
+                    {!canSync(id) ? 'Counted from your ticks' : !enabled ? 'Sync disabled' : p.linked && info?.syncedAt ? `Synced ${formatLastSynced(info.syncedAt)}` : p.linked ? 'Linked' : 'Not linked'}
+                  </Text>
+                  {metaInfo ? <Text style={[s.meta, { fontSize: 11 }]}>{metaInfo.note}</Text> : null}
+                </View>
+                {canSync(id) ? (
+                  <Switch
+                    value={enabled}
+                    onValueChange={(val) => setData((d) => ({ ...d, disabledAdapters: { ...d.disabledAdapters, [id]: !val } }))}
+                    accessibilityLabel={`Enable ${pf.name} sync`}
+                    trackColor={{ false: c.line, true: c.accent }}
+                  />
+                ) : null}
                 <Text style={s.statNum}>{p.total}</Text>
               </View>
               <View style={s.handle}>
                 <TextInput value={data.handles[id] || ''} placeholder={`${pf.name} username`} placeholderTextColor={c.mute} autoCapitalize="none" autoCorrect={false} style={s.input}
                   onChangeText={(v) => setData((d) => { const sync = { ...d.sync }; delete sync[id]; return { ...d, sync, handles: { ...d.handles, [id]: v.trim() } }; })} />
                 {canSync(id) ? (
-                  <Pressable disabled={!data.handles[id] || syncing === id} onPress={() => onSync(id)} style={[s.small, { backgroundColor: c.accent, borderColor: c.accent }, !data.handles[id] && { opacity: 0.4 }]}>
+                  <Pressable disabled={!enabled || !data.handles[id] || syncing === id} onPress={() => onSync(id)} style={[s.small, { backgroundColor: c.accent, borderColor: c.accent }, (!enabled || !data.handles[id]) && { opacity: 0.4 }]}>
                     <Text style={[s.chipText, { color: c.onAccent, fontWeight: '700' }]}>{syncing === id ? 'Syncing' : info ? 'Refresh' : 'Link'}</Text>
                   </Pressable>) : null}
                 <Pressable disabled={!data.handles[id]} onPress={() => open(pf.profile(encodeURIComponent(data.handles[id])))} style={[s.small, !data.handles[id] && { opacity: 0.4 }]}><Text style={s.chipText}>Open</Text></Pressable>
