@@ -1,13 +1,7 @@
 import { Platform } from 'react-native';
+import { nextReminderDate } from './dates';
 
-export function nextReminderDate(hour = 20, minute = 0, solvedToday = false, now = Date.now()) {
-  const target = new Date(now);
-  target.setHours(hour, minute, 0, 0);
-  if (solvedToday || target.getTime() <= now) {
-    target.setDate(target.getDate() + 1);
-  }
-  return target;
-}
+export { nextReminderDate };
 
 export async function requestNotificationPermission() {
   if (Platform.OS === 'web') return false;

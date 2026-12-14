@@ -1,0 +1,15 @@
+appId: com.prepkart.app
+---
+- launchApp
+- assertVisible: "PrepKart"
+- tapOn: "Continue as guest"
+- assertVisible: "Question of the day"
+- tapOn: "Arrays"
+- assertVisible: "All topics"
+- tapOn: "All topics"
+- tapOn: "Saved"
+- assertVisible: "Saved questions"
+- tapOn: "Revise"
+- assertVisible: "Weak topics — 5 suggested questions"
+- tapOn: "Profile"
+- assertVisible: "Linked platforms"

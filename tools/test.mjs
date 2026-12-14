@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseCodeforces, parseLeetCode, parseHackerRank, parseCodeChef, isAdapterEnabled, shouldAutoSync, syncPlatform, SYNC_INTERVAL_MS } from '../src/sync.js';
-import { summarize, streaks } from '../src/stats.js';
-import { stamp } from '../src/dates.js';
+import { parseCodeforces, parseLeetCode, parseHackerRank, parseCodeChef, isAdapterEnabled, shouldAutoSync, syncPlatform, fetchWithRetry, SYNC_INTERVAL_MS } from '../src/sync.js';
+import { getWeakTopics, summarize, streaks } from '../src/stats.js';
+import { lastDays, nextReminderDate, stamp } from '../src/dates.js';
 import { mergeUserData } from '../src/merge.js';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
@@ -63,4 +63,52 @@ assert.equal(merged.handles.L, 'remote_lc');
 assert.equal(merged.notes['L:a'], 'use hashmap');
 assert.equal(merged.notes['L:c'], 'two ptr');
 assert.deepEqual(merged.lists.l1.items.sort(), ['L:a', 'L:c']);
+
+// Midnight & multi-day streak tests
+const beforeMidnight = new Date(2026, 2, 8, 23, 59, 59).getTime(); // March 8 (US DST day)
+const afterMidnight = new Date(2026, 2, 9, 0, 0, 1).getTime();
+assert.equal(stamp(beforeMidnight), '2026-03-08');
+assert.equal(stamp(afterMidnight), '2026-03-09');
+assert.deepEqual(
+  streaks({ '2026-03-07': 1, '2026-03-08': 1 }, afterMidnight),
+  { current: 2, longest: 2, today: false },
+);
+assert.deepEqual(
+  streaks({ '2026-03-07': 1, '2026-03-08': 1, '2026-03-09': 1 }, afterMidnight),
+  { current: 3, longest: 3, today: true },
+);
+assert.equal(lastDays(3, afterMidnight).length, 3);
+assert.equal(lastDays(3, afterMidnight)[2], '2026-03-09');
+
+// Weak topics & 5 suggested questions
+const sampleTopics = [
+  { n: 'Arrays', p: [['L', 'a1', 'A1', 0], ['L', 'a2', 'A2', 1]] },
+  { n: 'Trees', p: [['L', 't1', 'T1', 2], ['L', 't2', 'T2', 0], ['L', 't3', 'T3', 1]] },
+  { n: 'Graphs', p: [['L', 'g1', 'G1', 1], ['L', 'g2', 'G2', 0], ['L', 'g3', 'G3', 2]] },
+];
+const wt = getWeakTopics(sampleTopics, { 'L:a1': 1, 'L:a2': 1 }, 2, 5);
+assert.equal(wt.weakTopics.length, 2);
+assert.equal(wt.suggestions.length, 5);
+assert.equal(wt.suggestions[0].p[3], 0); // Easy prioritized first
+
+// Daily reminder scheduling: only fires today if unsolved and time hasn't passed
+const morning = new Date(2026, 11, 14, 9, 0, 0).getTime();
+const night = new Date(2026, 11, 14, 21, 0, 0).getTime();
+assert.equal(stamp(nextReminderDate(20, 0, false, morning)), '2026-12-14');
+assert.equal(stamp(nextReminderDate(20, 0, true, morning)), '2026-12-15');
+assert.equal(stamp(nextReminderDate(20, 0, false, night)), '2026-12-15');
+
+// fetchWithRetry retries on 500 and succeeds
+let calls = 0;
+const okResp = await fetchWithRetry('https://example.test', {}, {
+  backoffMs: 1,
+  retries: 2,
+  fetchImpl: async () => {
+    calls += 1;
+    return calls === 1 ? { ok: false, status: 500 } : { ok: true, status: 200, json: async () => ({ ok: true }) };
+  },
+});
+assert.equal(calls, 2);
+assert.equal(okResp.status, 200);
+
 console.log('all tests passed');
