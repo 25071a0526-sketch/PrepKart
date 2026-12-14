@@ -1,1 +1,26 @@
-{"expo":{"name":"PrepKart","slug":"prepkart","version":"1.0.0","orientation":"portrait","userInterfaceStyle":"automatic","platforms":["android","ios","web"],"android":{"package":"com.prepkart.app"},"ios":{"bundleIdentifier":"com.prepkart.app"},"web":{"bundler":"metro"}}}
+{
+  "expo": {
+    "name": "PrepKart",
+    "slug": "prepkart",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "platforms": [
+      "android",
+      "ios",
+      "web"
+    ],
+    "android": {
+      "package": "com.prepkart.app"
+    },
+    "ios": {
+      "bundleIdentifier": "com.prepkart.app"
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-sharing"
+    ]
+  }
+}
