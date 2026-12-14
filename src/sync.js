@@ -1,0 +1,88 @@
+// Reads public profile data by username. No passwords or cookies.
+// Only Codeforces is an official API. The others are unofficial and can change at any time.
+import { stamp } from './dates';
+
+async function json(url, options) {
+  const r = await fetch(url, options);
+  if (!r.ok) throw new Error(r.status === 404 ? 'Username not found.' : `The platform answered with error ${r.status}. Try again later.`);
+  return r.json();
+}
+const bump = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
+
+export function parseCodeforces(body) {
+  if (body.status !== 'OK') throw new Error(body.comment || 'Codeforces did not return data.');
+  const calendar = {}; const topics = {}; const first = new Map(); const solvedDays = {};
+  for (const s of body.result) {
+    const day = stamp(s.creationTimeSeconds * 1000);
+    bump(calendar, day);
+    if (s.verdict !== 'OK') continue;
+    solvedDays[day] = 1;
+    const id = `${s.problem.contestId}${s.problem.index}`;
+    const at = s.creationTimeSeconds * 1000;
+    if (!first.has(id)) { for (const t of s.problem.tags || []) bump(topics, t); }
+    if (!first.has(id) || at < first.get(id)) first.set(id, at);
+  }
+  return { total: first.size, submissions: body.result.length, topics, calendar, solvedDays, solved: [...first].map(([id, at]) => ({ key: `F:${id}`, at })) };
+}
+
+const LEETCODE_QUERY = `query profile($username: String!) {
+  matchedUser(username: $username) {
+    submitStatsGlobal { acSubmissionNum { difficulty count } }
+    tagProblemCounts {
+      advanced { tagName problemsSolved }
+      intermediate { tagName problemsSolved }
+      fundamental { tagName problemsSolved }
+    }
+    userCalendar { submissionCalendar }
+  }
+  recentAcSubmissionList(username: $username, limit: 20) { titleSlug timestamp }
+}`;
+
+export function parseLeetCode(body) {
+  const user = body.data && body.data.matchedUser;
+  if (!user) throw new Error('LeetCode username not found.');
+  const by = Object.fromEntries(user.submitStatsGlobal.acSubmissionNum.map((x) => [x.difficulty, x.count]));
+  const topics = {};
+  for (const group of Object.values(user.tagProblemCounts)) for (const t of group) if (t.problemsSolved) topics[t.tagName] = t.problemsSolved;
+  const calendar = {};
+  // LeetCode keys each day by midnight UTC, so read the date in UTC.
+  for (const [sec, n] of Object.entries(JSON.parse(user.userCalendar.submissionCalendar || '{}'))) bump(calendar, new Date(sec * 1000).toISOString().slice(0, 10), n);
+  const solved = (body.data.recentAcSubmissionList || []).map((x) => ({ key: `L:${x.titleSlug}`, at: Number(x.timestamp) * 1000 }));
+  const solvedDays = Object.fromEntries(solved.map((x) => [stamp(x.at), 1]));
+  return { total: by.All || 0, levels: [by.Easy || 0, by.Medium || 0, by.Hard || 0], topics, calendar, solved, solvedDays };
+}
+
+export function parseHackerRank(history, recent) {
+  const calendar = {};
+  for (const [day, n] of Object.entries(history || {})) calendar[day] = Number(n);
+  const solved = (recent.models || []).map((x) => ({ key: `R:${x.ch_slug}`, at: Date.parse(x.created_at) })).filter((x) => x.at);
+  const solvedDays = Object.fromEntries(solved.map((x) => [stamp(x.at), 1]));
+  return { total: new Set(solved.map((x) => x.key)).size, partial: recent.last_page === false, topics: {}, calendar, solved, solvedDays };
+}
+
+export function parseCodeChef(html) {
+  const m = html.match(/Total Problems Solved:\s*(\d+)/i);
+  if (!m) throw new Error('Could not read this CodeChef profile. Check the username.');
+  return { total: Number(m[1]), topics: {}, calendar: {}, solved: [], solvedDays: {} };
+}
+
+const ADAPTERS = {
+  F: async (u) => parseCodeforces(await json(`https://codeforces.com/api/user.status?handle=${encodeURIComponent(u)}`)),
+  L: async (u) => parseLeetCode(await json('https://leetcode.com/graphql', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Referer: 'https://leetcode.com' },
+    body: JSON.stringify({ query: LEETCODE_QUERY, variables: { username: u } }),
+  })),
+  R: async (u) => {
+    const base = `https://www.hackerrank.com/rest/hackers/${encodeURIComponent(u)}`;
+    return parseHackerRank(await json(`${base}/submission_histories`), await json(`${base}/recent_challenges?limit=100`));
+  },
+  C: async (u) => {
+    const r = await fetch(`https://www.codechef.com/users/${encodeURIComponent(u)}`);
+    if (!r.ok) throw new Error('Could not open this CodeChef profile.');
+    return parseCodeChef(await r.text());
+  },
+};
+export const canSync = (platform) => platform in ADAPTERS;
+export async function syncPlatform(platform, username) {
+  return { ...(await ADAPTERS[platform](username)), username, syncedAt: Date.now() };
+}
