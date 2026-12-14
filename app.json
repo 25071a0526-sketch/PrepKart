@@ -4,14 +4,21 @@
     "slug": "prepkart",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "platforms": [
-      "android",
-      "ios",
-      "web"
-    ],
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0F1B2D"
+    },
+    "platforms": ["android", "ios", "web"],
     "android": {
-      "package": "com.prepkart.app"
+      "package": "com.prepkart.app",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0F1B2D"
+      }
     },
     "ios": {
       "bundleIdentifier": "com.prepkart.app"
@@ -20,6 +27,7 @@
       "bundler": "metro"
     },
     "plugins": [
+      "expo-notifications",
       "expo-sharing"
     ]
   }
