@@ -7,7 +7,8 @@
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",
-    "test": "node --no-warnings --loader ./tools/loader.mjs tools/test.mjs"
+    "test": "node --no-warnings --loader ./tools/loader.mjs tools/test.mjs",
+    "test:rules": "firebase emulators:exec --project prepkart-test --only firestore \"node tools/test-rules.mjs\""
   },
   "dependencies": {
     "@expo/metro-runtime": "~58.0.19",
@@ -16,6 +17,7 @@
     "expo": "^58.1.3",
     "expo-status-bar": "~58.0.6",
     "expo-system-ui": "~58.0.7",
+    "firebase": "^13.5.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "react-native": "^0.88.2",

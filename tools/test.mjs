@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { parseCodeforces, parseLeetCode, parseHackerRank, parseCodeChef, isAdapterEnabled, shouldAutoSync, syncPlatform, SYNC_INTERVAL_MS } from '../src/sync.js';
 import { summarize, streaks } from '../src/stats.js';
 import { stamp } from '../src/dates.js';
+import { mergeUserData } from '../src/merge.js';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const readFixture = (name) => fs.readFileSync(path.join(dir, 'fixtures', name), 'utf8');
@@ -48,4 +49,18 @@ assert.equal(streaks({ [stamp(now - DAY)]: 1 }, now).current, 1);
 const bank = new Map([['L:two-sum', { p: ['L', 'two-sum', 'Two Sum', 0], topic: 'Arrays' }], ['E:x', { p: ['E', 'x', 'X', 1], topic: 'Greedy' }]]);
 const s = summarize({ done: { 'L:two-sum': now, 'E:x': now }, days: {}, sync: { L: lc } }, bank, ['L', 'F', 'E'], now);
 assert.equal(s.total, 6); assert.equal(s.calendar['2026-12-14'], 1); assert.equal(s.calendar['2026-12-13'], 6); assert.equal(s.per.E.topics.Greedy, 1);
+
+// First sign-in merge preserves both local/guest and remote data
+const merged = mergeUserData(
+  { done: { 'L:a': 100, 'L:b': 200 }, saved: { 'L:a': 100 }, handles: { F: 'local_cf' }, notes: { 'L:a': 'use hashmap' }, lists: { l1: { id: 'l1', name: 'Blind 75', items: ['L:a'] } } },
+  { done: { 'L:a': 50, 'L:c': 300 }, saved: { 'L:c': 300 }, handles: { L: 'remote_lc' }, notes: { 'L:c': 'two ptr' }, lists: { l1: { id: 'l1', name: 'Blind 75', items: ['L:c'] } } },
+);
+assert.equal(merged.done['L:a'], 50);
+assert.equal(merged.done['L:b'], 200);
+assert.equal(merged.done['L:c'], 300);
+assert.equal(merged.handles.F, 'local_cf');
+assert.equal(merged.handles.L, 'remote_lc');
+assert.equal(merged.notes['L:a'], 'use hashmap');
+assert.equal(merged.notes['L:c'], 'two ptr');
+assert.deepEqual(merged.lists.l1.items.sort(), ['L:a', 'L:c']);
 console.log('all tests passed');

@@ -11,7 +11,8 @@ import { signInWithGoogle, signOutGoogle } from './src/auth';
 import { stamp } from './src/dates';
 import { isAdapterEnabled, shouldAutoSync, syncPlatform } from './src/sync';
 import { summarize } from './src/stats';
-import { sampleSync } from './src/sample';
+import { EMPTY_DATA, mergeUserData } from './src/merge';
+import { deleteCloudAccountAndData, loadCloudUserData, saveCloudUserData } from './src/cloud';
 import Profile from './src/Profile';
 
 const PLATFORMS = {
@@ -25,7 +26,8 @@ const LEVELS = ['Easy', 'Medium', 'Hard'];
 const key = (p) => `${p[0]}:${p[1]}`;
 const ALL = TOPICS.flatMap((t) => t.p.map((p) => ({ p, topic: t.n })));
 const BY_KEY = new Map(ALL.map((x) => [key(x.p), x]));
-const EMPTY = { done: {}, saved: {}, days: {}, handles: {}, rev: {}, sync: {}, disabledAdapters: {} };
+import { sampleSync } from './src/sample';
+const EMPTY = EMPTY_DATA;
 const DAY = 864e5;
 const open = (url) => Linking.openURL(url).catch(() => Alert.alert('Could not open the link', url));
 
@@ -129,13 +131,34 @@ function Main() {
   const [tab, setTab] = useState('home'); const [topic, setTopic] = useState(null); const [query, setQuery] = useState('');
   const [syncing, setSyncing] = useState(''); const [errors, setErrors] = useState({}); const [sample, setSample] = useState(false);
   const owner = useRef(null);
-  const load = async (u) => {
+  const load = async (u, mergeGuest = false) => {
     let d = EMPTY;
-    try { const raw = await AsyncStorage.getItem(`prepkart:data:${u.id}`); if (raw) d = { ...EMPTY, ...JSON.parse(raw) }; } catch (e) {}
+    try { const raw = await AsyncStorage.getItem(`prepkart:data:${u.id}`); if (raw) d = mergeUserData(EMPTY, JSON.parse(raw)); } catch (e) {}
+    if (mergeGuest && u.id !== 'guest') {
+      try {
+        const guestRaw = await AsyncStorage.getItem('prepkart:data:guest');
+        if (guestRaw) d = mergeUserData(JSON.parse(guestRaw), d);
+      } catch (e) {}
+    }
+    if (u.id !== 'guest') {
+      try {
+        const remote = await loadCloudUserData(u.id);
+        if (remote) d = mergeUserData(d, remote);
+        await saveCloudUserData(u.id, d);
+      } catch (e) {}
+    }
     owner.current = u.id; setData(d); setUser(u);
   };
-  useEffect(() => { (async () => { try { const raw = await AsyncStorage.getItem('prepkart:user'); if (raw) await load(JSON.parse(raw)); } catch (e) {} setReady(true); })(); }, []);
-  useEffect(() => { if (owner.current) AsyncStorage.setItem(`prepkart:data:${owner.current}`, JSON.stringify(data)).catch(() => {}); }, [data]);
+  useEffect(() => { (async () => { try { const raw = await AsyncStorage.getItem('prepkart:user'); if (raw) await load(JSON.parse(raw), false); } catch (e) {} setReady(true); })(); }, []);
+  useEffect(() => {
+    if (!owner.current) return;
+    AsyncStorage.setItem(`prepkart:data:${owner.current}`, JSON.stringify(data)).catch(() => {});
+    if (owner.current !== 'guest') {
+      const t = setTimeout(() => { saveCloudUserData(owner.current, data).catch(() => {}); }, 800);
+      return () => clearTimeout(t);
+    }
+    return undefined;
+  }, [data]);
   useEffect(() => {
     if (Platform.OS !== 'android') return undefined;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -147,8 +170,19 @@ function Main() {
     return () => sub.remove();
   }, [query, topic, tab]);
 
-  const signIn = async (u) => { try { await AsyncStorage.setItem('prepkart:user', JSON.stringify(u)); } catch (e) {} await load(u); };
+  const signIn = async (u) => { try { await AsyncStorage.setItem('prepkart:user', JSON.stringify(u)); } catch (e) {} await load(u, true); };
   const signOut = async () => { await signOutGoogle(); try { await AsyncStorage.removeItem('prepkart:user'); } catch (e) {} owner.current = null; setUser(null); setData(EMPTY); setErrors({}); setSample(false); setTab('home'); setTopic(null); setQuery(''); };
+  const deleteAccount = async () => {
+    const uid = owner.current;
+    try {
+      await deleteCloudAccountAndData(uid);
+      if (uid) await AsyncStorage.removeItem(`prepkart:data:${uid}`);
+      await AsyncStorage.removeItem('prepkart:data:guest');
+      await signOut();
+    } catch (e) {
+      Alert.alert('Could not delete account', e.message || 'Please sign in again and retry.');
+    }
+  };
 
   const onSync = async (id) => {
     const who = owner.current; const handle = data.handles[id];
@@ -250,7 +284,7 @@ function Main() {
       </ScrollView>
     );
   } else {
-    body = <Profile user={user} data={data} setData={setData} stats={stats} topics={TOPICS} platforms={PLATFORMS} Icon={Icon} onSync={onSync} syncing={syncing} errors={errors} sample={sample} setSample={setSample} onSignOut={signOut} open={open} c={c} s={s} />;
+    body = <Profile user={user} data={data} setData={setData} stats={stats} topics={TOPICS} platforms={PLATFORMS} Icon={Icon} onSync={onSync} syncing={syncing} errors={errors} sample={sample} setSample={setSample} onSignOut={signOut} onDeleteAccount={deleteAccount} open={open} c={c} s={s} />;
   }
 
   return (

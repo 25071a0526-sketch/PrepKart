@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Image, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { lastDays } from './dates';
 import { ADAPTER_INFO, canSync, isAdapterEnabled } from './sync';
 
@@ -13,7 +13,7 @@ function formatLastSynced(ts) {
   return new Date(ts).toLocaleDateString();
 }
 
-export default function Profile({ user, data, setData, stats, topics, platforms, Icon, onSync, syncing, errors, sample, setSample, onSignOut, open, c, s }) {
+export default function Profile({ user, data, setData, stats, topics, platforms, Icon, onSync, syncing, errors, sample, setSample, onSignOut, onDeleteAccount, open, c, s }) {
   const days = lastDays(17 * 7);
   const [picked, setPicked] = useState(null);
   const color = (n) => (!n ? c.line : n < 2 ? '#FFD591' : n < 4 ? '#FFB74D' : n < 6 ? '#F08C00' : '#B35F00');
@@ -113,6 +113,17 @@ export default function Profile({ user, data, setData, stats, topics, platforms,
       </View>
 
       <Pressable onPress={onSignOut} style={[s.card, { alignItems: 'center' }]} accessibilityRole="button"><Text style={[s.link, { color: c.hard }]}>Sign out</Text></Pressable>
+      <Pressable
+        onPress={() => Alert.alert(
+          'Delete account and all data?',
+          'This permanently deletes your cloud profile, saved questions, notes, and local progress on this device.',
+          [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: onDeleteAccount }],
+        )}
+        style={[s.card, { alignItems: 'center', marginBottom: 12 }]}
+        accessibilityRole="button"
+      >
+        <Text style={[s.link, { color: c.hard }]}>Delete account & data</Text>
+      </Pressable>
     </ScrollView>
   );
 }

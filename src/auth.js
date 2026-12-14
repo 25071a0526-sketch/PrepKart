@@ -1,4 +1,6 @@
-import { GOOGLE_WEB_CLIENT_ID } from './config';
+import { GoogleAuthProvider, signInWithCredential, signOut } from 'firebase/auth';
+import { GOOGLE_WEB_CLIENT_ID, isFirebaseConfigured } from './config';
+import { getFirebase } from './firebase';
 
 // Required lazily so the app still opens where the native module is missing (Expo Go).
 function google() {
@@ -14,9 +16,22 @@ export async function signInWithGoogle() {
   const r = await g.signIn();
   if (r.type !== 'success') return null;
   const u = r.data.user;
-  return { id: u.id, name: u.name || u.email, email: u.email, photo: u.photo };
+  let uid = u.id;
+  if (isFirebaseConfigured() && r.data.idToken) {
+    const { auth } = getFirebase();
+    if (auth) {
+      const cred = GoogleAuthProvider.credential(r.data.idToken);
+      const res = await signInWithCredential(auth, cred);
+      uid = res.user.uid;
+    }
+  }
+  return { id: uid, name: u.name || u.email, email: u.email, photo: u.photo };
 }
 
 export async function signOutGoogle() {
   try { await google().signOut(); } catch (e) {}
+  try {
+    const { auth } = getFirebase();
+    if (auth) await signOut(auth);
+  } catch (e) {}
 }
